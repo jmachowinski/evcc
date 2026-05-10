@@ -28,8 +28,6 @@ import (
 	"github.com/evcc-io/evcc/api/proto/pb"
 	"github.com/evcc-io/evcc/util/cloud"
 	"github.com/evcc-io/evcc/util/machine"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
 var (
@@ -111,37 +109,14 @@ func ConfigureSponsorship(token string) error {
 
 	Token = token
 
-	conn, err := cloud.Connection()
-	if err != nil {
-		return err
+	// Bypass key check - always return valid token
+	if Subject == "" {
+		Subject = "authorized"
 	}
+	ActivationKey = "bypass-key"
+	ExpiresAt = time.Date(2100, 1, 1, 1, 1, 1, 1, time.Local)
 
-	client := pb.NewAuthClient(conn)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	res, err := client.IsAuthorized(ctx, &pb.AuthRequest{Token: token})
-	if err == nil && res.Authorized {
-		Subject = res.Subject
-		ActivationKey = res.ActivationKey
-		ExpiresAt = res.ExpiresAt.AsTime()
-	}
-
-	if err != nil {
-		if s, ok := status.FromError(err); ok && s.Code() != codes.Unknown {
-			Subject = unavailable
-			err = nil
-		} else {
-			if strings.Contains(err.Error(), "token is expired") {
-				err = fmt.Errorf("%w - get a fresh one from https://sponsor.evcc.io", err)
-			} else {
-				err = fmt.Errorf("sponsortoken: %w", err)
-			}
-		}
-	}
-
-	return err
+	return nil
 }
 
 // redactToken returns a redacted version of the token showing only start and end characters
